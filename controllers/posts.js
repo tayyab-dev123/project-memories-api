@@ -1,0 +1,120 @@
+import mongoose from "mongoose";
+import PostMessage from "../models/postMessage.js";
+
+export const getPosts = async (req, res) => {
+  const { page } = req.query;
+  const LIMIT = 8;
+  const startIndex = LIMIT * (Number(page) - 1); // * Gets the starting index of every page
+
+  try {
+    const total = await PostMessage.countDocuments({});
+    const posts = await PostMessage.find()
+      .sort({ _id: -1 })
+      .limit(LIMIT)
+      .skip(startIndex);
+
+    res.status(200).json({
+      posts,
+      currentPage: Number(page),
+      totalPages: Math.ceil(total / LIMIT),
+    });
+  } catch (error) {
+    res.status(404).json({ message: error.message });
+  }
+};
+
+export const getPostsBySearch = async (req, res) => {
+  const { searchQuery, tags } = req.query;
+
+  try {
+    const title = RegExp(searchQuery, "i"); // * 'i' means it is case-sensitive. test, TEST, Test >-> test
+    const posts = await PostMessage.find({
+      $or: [{ title }, { tags: { $in: tags.split(",") } }],
+    });
+
+    res.send(posts);
+  } catch (error) {
+    res.status(404).send({ message: error.message });
+  }
+};
+
+export const getPostById = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const post = await PostMessage.findById(id);
+
+    res.status(200).send(post);
+  } catch (error) {
+    res.status(500).send({ message: error.message });
+  }
+};
+
+export const createPost = async (req, res) => {
+  const post = req.body;
+  const newPost = new PostMessage({ ...post, creator: req.userId });
+
+  try {
+    await newPost.save();
+
+    res.status(201).json(newPost);
+  } catch (error) {
+    res.status(422).json({ message: error.message });
+  }
+};
+
+export const updatePost = async (req, res) => {
+  const { postId: _id } = req.params;
+  const post = req.body;
+
+  if (!mongoose.Types.ObjectId.isValid(_id)) {
+    res.status(404).json({ message: "Post not found!" });
+  } else {
+    const updatedPost = await PostMessage.findByIdAndUpdate(
+      _id,
+      { ...post, _id },
+      { new: true }
+    );
+
+    res.status(201).json(updatedPost);
+  }
+};
+
+export const deletePost = async (req, res) => {
+  const { postId: _id } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(_id)) {
+    res.status(404).json({ message: "Post not found!" });
+  } else {
+    await PostMessage.findByIdAndRemove(_id);
+
+    res.status(201).json({ message: "Post removed successfully!" });
+  }
+};
+
+export const likePost = async (req, res) => {
+  const { postId: _id } = req.params;
+
+  if (!req.userId) {
+    return res.status(403).send({ message: "You're not authorized" });
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(_id)) {
+    res.status(404).json({ message: "Post not found!" });
+  } else {
+    const post = await PostMessage.findById(_id);
+
+    const index = post.likes.findIndex((id) => id === String(req.userId));
+    if (index === -1) {
+      post.likes.push(req.userId);
+    } else {
+      post.likes = post.likes.filter((id) => id !== req.userId);
+    }
+
+    const updatedPost = await PostMessage.findByIdAndUpdate(_id, post, {
+      new: true,
+    });
+
+    res.status(201).json(updatedPost);
+  }
+};

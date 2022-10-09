@@ -1,0 +1,22 @@
+GET http://localhost:5000/user
+
+###
+POST http://localhost:5000/user/signup
+Content-Type: application/json
+
+{
+  "firstName": "John",
+  "lastName": "Wick",
+  "email": "johnwick@example.com",
+  "password": "abcd",
+  "confirmPassword": "abcd"
+}
+
+###
+POST http://localhost:5000/user/signin
+Content-Type: application/json
+
+{
+  "email": "johnwick@example.com",
+  "password": "abcd"
+}
